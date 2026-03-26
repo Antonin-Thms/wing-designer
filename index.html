@@ -159,7 +159,7 @@
       <div class="kpis" id="kpis"></div>
       <div class="viz-panel">
         <span class="viz-label">Vue de dessus</span>
-        <svg id="svgT" viewBox="0 0 700 480"></svg>
+        <svg id="svgT" viewBox="0 0 700 560"></svg>
       </div>
       <div class="viz-panel">
         <span class="viz-label">Vue de face</span>
@@ -260,15 +260,28 @@ function updLabels(p){
 
 function updKPIs(p){
   const nSeg=Math.ceil((p.b/2)/0.20)*2;
+  const segMM=((p.b/2)/Math.ceil((p.b/2)/0.20)*1000).toFixed(0);
+  // MAC
+  const mac=p.cr*(2/3)*((1+p.tp+p.tp*p.tp)/(1+p.tp))||p.cr;
+  const macY=(p.b/2)*(1/3)*((1+2*p.tp)/(1+p.tp))||0;
+  // LE sweep (approximate)
+  const hw=halfWing(p);
+  const tipLE=hw.le[hw.le.length-1], rootLE=hw.le[0];
+  const leSw=Math.atan2(tipLE[0]-rootLE[0], tipLE[1]-rootLE[1])*180/Math.PI;
+
   $('kpis').innerHTML=`
     <div class="kpi"><div class="kv">${(p.S*1e4).toFixed(0)} <span class="ku">cm²</span></div><div class="kl">Surface req.</div></div>
-    <div class="kpi"><div class="kv">${(p.b*100).toFixed(0)} <span class="ku">cm</span></div><div class="kl">Envergure</div></div>
+    <div class="kpi"><div class="kv">${(p.b*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">Envergure</div></div>
     <div class="kpi"><div class="kv">${(p.cr*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">Corde empl.</div></div>
     <div class="kpi"><div class="kv">${(p.ct*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">Corde saumon</div></div>
+    <div class="kpi"><div class="kv" style="color:var(--yellow)">${(mac*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">MAC</div></div>
+    <div class="kpi"><div class="kv">${((p.b/2)*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">Demi-envergure</div></div>
     <div class="kpi"><div class="kv ${p.wl<60?'sg':p.wl<80?'sw':'sb'}">${p.wl.toFixed(1)} <span class="ku">N/m²</span></div><div class="kl">Charge alaire</div></div>
     <div class="kpi"><div class="kv">${p.vc.toFixed(1)} <span class="ku">m/s</span></div><div class="kl">V croisière</div></div>
     <div class="kpi"><div class="kv">${(p.Re/1000).toFixed(0)}k</div><div class="kl">Reynolds</div></div>
-    <div class="kpi"><div class="kv">${nSeg}</div><div class="kl">Segments 3D</div></div>`;
+    <div class="kpi"><div class="kv" style="color:#ff6b6b">${Math.abs(leSw).toFixed(1)}<span class="ku">°</span></div><div class="kl">Flèche BA</div></div>
+    <div class="kpi"><div class="kv">${nSeg} <span class="ku">×${segMM}mm</span></div><div class="kl">Segments 3D</div></div>
+    <div class="kpi"><div class="kv" style="color:#51cf66">${(p.cr*0.25*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">Longeron à 25%</div></div>`;
 }
 
 function updAlerts(p){
@@ -390,12 +403,34 @@ function halfWing(p){
   }
 }
 
+// ── DIMENSION ARROW HELPER ──
+function dimH(x1,y1,x2,y2,label,offY,color='#74c0fc'){
+  // horizontal dimension line with arrows
+  const my=Math.max(y1,y2)+offY;
+  return`<line x1="${x1}" y1="${y1}" x2="${x1}" y2="${my+3}" stroke="${color}" stroke-width="0.5" opacity="0.4"/>
+    <line x1="${x2}" y1="${y2}" x2="${x2}" y2="${my+3}" stroke="${color}" stroke-width="0.5" opacity="0.4"/>
+    <line x1="${x1}" y1="${my}" x2="${x2}" y2="${my}" stroke="${color}" stroke-width="1" opacity="0.6"/>
+    <polygon points="${x1},${my} ${x1+5},${my-2.5} ${x1+5},${my+2.5}" fill="${color}" opacity="0.6"/>
+    <polygon points="${x2},${my} ${x2-5},${my-2.5} ${x2-5},${my+2.5}" fill="${color}" opacity="0.6"/>
+    <text x="${(x1+x2)/2}" y="${my+13}" class="da" text-anchor="middle" fill="${color}">${label}</text>`;
+}
+function dimV(x1,y1,x2,y2,label,offX,color='#74c0fc'){
+  // vertical dimension line with arrows
+  const mx=Math.min(x1,x2)+offX;
+  return`<line x1="${x1}" y1="${y1}" x2="${mx-3}" y2="${y1}" stroke="${color}" stroke-width="0.5" opacity="0.4"/>
+    <line x1="${x2}" y1="${y2}" x2="${mx-3}" y2="${y2}" stroke="${color}" stroke-width="0.5" opacity="0.4"/>
+    <line x1="${mx}" y1="${y1}" x2="${mx}" y2="${y2}" stroke="${color}" stroke-width="1" opacity="0.6"/>
+    <polygon points="${mx},${y1} ${mx-2.5},${y1+5} ${mx+2.5},${y1+5}" fill="${color}" opacity="0.6"/>
+    <polygon points="${mx},${y2} ${mx-2.5},${y2-5} ${mx+2.5},${y2-5}" fill="${color}" opacity="0.6"/>
+    <text x="${mx-5}" y="${(y1+y2)/2+4}" class="da" text-anchor="end" fill="${color}">${label}</text>`;
+}
+
 // ── TOP VIEW ──
 function drawTop(p){
-  const svg=$('svgT'), W=700, H=480, cx=W/2, cy=H/2;
+  const svg=$('svgT'), W=700, H=560, cx=W/2, cy=H/2;
 
   if(p.pf==='annular'){
-    const sc=Math.min(W*0.7,H*0.7)/(p.b);
+    const sc=Math.min(W*0.6,H*0.55)/(p.b);
     const rO=(p.b/2)*sc, rI=rO-p.cr*sc;
     svg.innerHTML=`
       <defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0L0 0 0 20" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/></pattern></defs>
@@ -405,17 +440,20 @@ function drawTop(p){
       <rect x="${cx-20}" y="${cy-rO*0.35}" width="40" height="${rO*0.7}" rx="7" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
       <circle cx="${cx}" cy="${cy}" r="3" fill="#ffa94d"/>
       <text x="${cx+7}" y="${cy-5}" fill="#ffa94d" font-size="9" font-family="JetBrains Mono">CG</text>
-      <text x="${cx}" y="${cy+rO+20}" class="da" text-anchor="middle">Ø ext ${(p.b*100).toFixed(0)} cm · corde ${(p.cr*1000).toFixed(0)} mm</text>`;
-    return;
+      ${dimH(cx-rO,cy+rO+10,cx+rO,cy+rO+10,'Ø '+((p.b*100).toFixed(0))+' cm',8)}
+      ${dimH(cx,cy-rO-5,cx+rO,cy-rO-5,'Corde '+(p.cr*1000).toFixed(0)+' mm',8)}
+    `;return;
   }
 
   const hw=halfWing(p);
-  // Find extents for scaling
+  // Find extents for scaling — leave margins for dimension lines
   let allX=[],allY=[];
   [...hw.le,...hw.te].forEach(([x,y])=>{allX.push(x);allY.push(y);allY.push(-y);});
   const xMin=Math.min(...allX),xMax=Math.max(...allX),yMax=Math.max(...allY.map(Math.abs));
   const xSpan=xMax-xMin||0.01, ySpan=yMax*2||0.01;
-  const sc=Math.min((W*0.72)/ySpan,(H*0.62)/xSpan);
+  // Reserve 80px margins on each side for cotations
+  const mg=80;
+  const sc=Math.min(((W-2*mg)*0.85)/ySpan,((H-2*mg)*0.75)/xSpan);
   const ox=cx-(xMin+xSpan/2)*sc, oy=cy;
 
   function toS(pts,mir){return pts.map(([x,y])=>[ox+x*sc, oy+(mir?1:-1)*y*sc]);}
@@ -427,36 +465,30 @@ function drawTop(p){
 
   let extras='';
   const cr_px=p.cr*sc;
+  const ct_px=p.ct*sc;
+  const hbPx=yMax*sc;
 
-  // Biplane: second wing offset aft
+  // ── Exotic type overlays (same as before) ──
   if(p.pf==='biplane'){
     const off=cr_px*0.7;
     const a2=all.map(([x,y])=>[x+off,y]);
     extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-    extras+=`<text x="${ox+cr_px+off*0.6}" y="${oy-yMax*sc-12}" fill="var(--yellow)" font-size="9" font-family="JetBrains Mono">Aile inférieure</text>`;
   }
-  // Tandem: second wing behind
   if(p.pf==='tandem'){
     const off=cr_px*2.5, sc2=0.65;
     const a2=all.map(([x,y])=>[ox+(x-ox)*sc2+off, oy+(y-oy)*sc2]);
     extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-    extras+=`<text x="${a2[0][0]+20}" y="${oy-yMax*sc*0.4-12}" fill="var(--yellow)" font-size="9" font-family="JetBrains Mono">Aile arrière (65%)</text>`;
   }
-  // Box wing: winglets + upper wing
   if(p.pf==='boxwing'){
     const wlLen=cr_px*0.55;
     const tipR=rLE[rLE.length-1], tipL=lLE[lLE.length-1];
     extras+=`<line x1="${tipR[0]}" y1="${tipR[1]}" x2="${tipR[0]-wlLen}" y2="${tipR[1]}" stroke="#ffa94d" stroke-width="2.5"/>`;
     extras+=`<line x1="${tipL[0]}" y1="${tipL[1]}" x2="${tipL[0]-wlLen}" y2="${tipL[1]}" stroke="#ffa94d" stroke-width="2.5"/>`;
-    const uSc=0.55;
-    const a2=all.map(([x,y])=>[ox+(x-ox)*uSc-wlLen, oy+(y-oy)*0.82]);
+    const a2=all.map(([x,y])=>[ox+(x-ox)*0.55-wlLen, oy+(y-oy)*0.82]);
     extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-    extras+=`<text x="${a2[0][0]+10}" y="${oy-yMax*sc*0.6}" fill="var(--yellow)" font-size="9" font-family="JetBrains Mono">Aile haute</text>`;
   }
-  // Joined wing: rear wing with reversed sweep joining at tips
   if(p.pf==='joined'){
     const off=cr_px*1.8, jSc=0.55;
-    // Reversed sweep rear wing
     const rHW2=halfWing({...p,pf:'fsw',sw:25,cr:p.cr*jSc,ct:p.ct*jSc});
     const r2LE=toS(rHW2.le,false).map(([x,y])=>[x+off,y]);
     const r2TE=toS(rHW2.te,false).map(([x,y])=>[x+off,y]);
@@ -464,53 +496,131 @@ function drawTop(p){
     const l2TE=toS(rHW2.te,true).map(([x,y])=>[x+off,y]);
     const a2=[...r2LE,...r2TE.slice().reverse(),...l2TE,...l2LE.slice().reverse()];
     extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-    // Join lines at tips
     const tipFR=rLE[rLE.length-1],tipBR=r2LE[r2LE.length-1];
     const tipFL=lLE[lLE.length-1],tipBL=l2LE[l2LE.length-1];
     extras+=`<line x1="${tipFR[0]}" y1="${tipFR[1]}" x2="${tipBR[0]}" y2="${tipBR[1]}" stroke="#ffa94d" stroke-width="2" opacity="0.6"/>`;
     extras+=`<line x1="${tipFL[0]}" y1="${tipFL[1]}" x2="${tipBL[0]}" y2="${tipBL[1]}" stroke="#ffa94d" stroke-width="2" opacity="0.6"/>`;
-    extras+=`<text x="${(tipFR[0]+tipBR[0])/2}" y="${tipFR[1]-8}" fill="var(--yellow)" font-size="8" font-family="JetBrains Mono" text-anchor="middle">jonction</text>`;
   }
-  // X-Wing: rotated copy
   if(p.pf==='xwing'){
     const ang=70*Math.PI/180;
     const a2=all.map(([x,y])=>{const dx=x-ox,dy=y-oy;return[ox+dx*Math.cos(ang)-dy*Math.sin(ang),oy+dx*Math.sin(ang)+dy*Math.cos(ang)];});
     extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
   }
-
-  // Avenger: blended wide fuselage + V-tail hint
   if(p.pf==='avenger'){
-    // V-tail
     const vtLen=cr_px*0.45, vtSw=cr_px*0.12;
     extras+=`<polygon points="${ox+cr_px*0.85},${oy} ${ox+cr_px*0.85+vtLen},${oy-vtSw*2.5} ${ox+cr_px*0.85+vtLen+vtSw*0.5},${oy-vtSw*2}" fill="rgba(255,169,77,0.1)" stroke="#ffa94d" stroke-width="1.5"/>`;
     extras+=`<polygon points="${ox+cr_px*0.85},${oy} ${ox+cr_px*0.85+vtLen},${oy+vtSw*2.5} ${ox+cr_px*0.85+vtLen+vtSw*0.5},${oy+vtSw*2}" fill="rgba(255,169,77,0.1)" stroke="#ffa94d" stroke-width="1.5"/>`;
     extras+=`<text x="${ox+cr_px*0.85+vtLen+10}" y="${oy-vtSw*2.5-4}" fill="var(--yellow)" font-size="8" font-family="JetBrains Mono">V-tail</text>`;
   }
 
+  // ── Fuselage ──
   const isAvenger=p.pf==='avenger';
   const fuseW=isAvenger?cr_px*0.35:35, fuseH=isAvenger?cr_px*1.4:cr_px*1.1;
-  const hbPx=yMax*sc;
-  const bLbl=(p.b*100).toFixed(0)+' cm';
-  const crLbl=(p.cr*1000).toFixed(0)+' mm';
-  const ctLbl=(p.ct*1000).toFixed(0)+' mm';
+  const fuseStr=isAvenger?
+    `<ellipse cx="${ox+cr_px*0.35}" cy="${oy}" rx="${fuseW}" ry="${fuseH/2}" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>`:
+    `<rect x="${ox-fuseW/2}" y="${oy-fuseH/2}" width="${fuseW}" height="${fuseH}" rx="7" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>`;
+
+  // ── Key points for cotations ──
+  const rootLE=rLE[0], rootTE=rTE[0]; // [x,y] at root
+  const tipLE=rLE[rLE.length-1], tipTE=rTE[rTE.length-1]; // at tip
+
+  // ── Compute MAC (Mean Aerodynamic Chord) ──
+  const mac_val=p.cr*(2/3)*((1+p.tp+p.tp*p.tp)/(1+p.tp))||p.cr;
+  const mac_mm=(mac_val*1000).toFixed(0);
+  // MAC spanwise position
+  const mac_y=(p.b/2)*(1/3)*((1+2*p.tp)/(1+p.tp))||0;
+  // MAC LE position (interpolate along LE)
+  const mac_frac=mac_y/(p.b/2);
+  const mac_le_x=rootLE[0]+(tipLE[0]-rootLE[0])*mac_frac;
+  const mac_le_y=oy-mac_y*sc;
+  const mac_px=mac_val*sc;
+
+  // ── Sweep angle: LE sweep ──
+  const leSwDeg=Math.atan2(tipLE[0]-rootLE[0], Math.abs(tipLE[1]-rootLE[1]))*180/Math.PI;
+  // Quarter chord sweep
+  const rootQC_x=rootLE[0]+(rootTE[0]-rootLE[0])*0.25;
+  const tipQC_x=tipLE[0]+(tipTE[0]-tipLE[0])*0.25;
+  const qcSwDeg=Math.atan2(tipQC_x-rootQC_x, Math.abs(tipLE[1]-rootLE[1]))*180/Math.PI;
+
+  // ── Build cotations SVG ──
+  let dims='';
+
+  // 1. Envergure (full span) — vertical dim on the left
+  dims+=dimV(rootLE[0],oy-hbPx, rootLE[0],oy+hbPx,
+    'b = '+(p.b*1000).toFixed(0)+' mm', -55);
+
+  // 2. Demi-envergure — vertical dim slightly less left
+  dims+=dimV(rootLE[0],oy, rootLE[0],oy-hbPx,
+    'b/2 = '+((p.b/2)*1000).toFixed(0)+' mm', -25, '#51cf66');
+
+  // 3. Corde emplanture — horizontal dim at root
+  dims+=dimH(rootLE[0],rootLE[1], rootTE[0],rootTE[1],
+    'Cr = '+(p.cr*1000).toFixed(0)+' mm', 15);
+
+  // 4. Corde saumon — horizontal dim at tip (if >0)
+  if(p.ct>0.005){
+    dims+=dimH(tipLE[0],tipLE[1], tipTE[0],tipTE[1],
+      'Ct = '+(p.ct*1000).toFixed(0)+' mm', -25);
+  }
+
+  // 5. MAC — shown on right half wing
+  dims+=`<line x1="${mac_le_x}" y1="${mac_le_y}" x2="${mac_le_x+mac_px}" y2="${mac_le_y}" stroke="#ffe066" stroke-width="2" opacity="0.7"/>`;
+  dims+=`<text x="${mac_le_x+mac_px+5}" y="${mac_le_y+4}" fill="#ffe066" font-size="9" font-family="JetBrains Mono">MAC ${mac_mm} mm</text>`;
+
+  // 6. Quarter chord line (25%) — dashed through wing
+  dims+=`<line x1="${rootQC_x}" y1="${oy+hbPx+5}" x2="${tipQC_x}" y2="${oy-hbPx-5}" stroke="#51cf66" stroke-width="1" stroke-dasharray="6 4" opacity="0.4"/>`;
+  dims+=`<text x="${tipQC_x+5}" y="${oy-hbPx-8}" fill="#51cf66" font-size="8" font-family="JetBrains Mono">c/4</text>`;
+
+  // 7. 25% chord marker at root (spar position)
+  dims+=`<circle cx="${rootQC_x}" cy="${oy}" r="3" fill="#51cf66" opacity="0.6"/>`;
+  dims+=`<text x="${rootQC_x}" y="${oy-8}" fill="#51cf66" font-size="8" font-family="JetBrains Mono" text-anchor="middle">longeron 25%</text>`;
+
+  // 8. LE sweep angle arc
+  if(Math.abs(leSwDeg)>2){
+    const arcR=40;
+    const arcEnd_x=rootLE[0]+arcR*Math.sin(leSwDeg*Math.PI/180);
+    const arcEnd_y=rootLE[1]-arcR*Math.cos(leSwDeg*Math.PI/180);
+    const sweepDir=leSwDeg>0?1:0;
+    dims+=`<line x1="${rootLE[0]}" y1="${rootLE[1]}" x2="${rootLE[0]}" y2="${rootLE[1]-arcR-10}" stroke="rgba(255,255,255,0.15)" stroke-width="0.5"/>`;
+    dims+=`<path d="M${rootLE[0]},${rootLE[1]-arcR} A${arcR},${arcR} 0 0,${sweepDir} ${arcEnd_x},${arcEnd_y}" fill="none" stroke="#ff6b6b" stroke-width="1.5" opacity="0.7"/>`;
+    dims+=`<text x="${rootLE[0]+(leSwDeg>0?12:-45)}" y="${rootLE[1]-arcR-5}" fill="#ff6b6b" font-size="9" font-family="JetBrains Mono">Λ_BA ${leSwDeg.toFixed(1)}°</text>`;
+  }
+
+  // 9. Quarter chord sweep angle
+  if(Math.abs(qcSwDeg)>2 && Math.abs(qcSwDeg-leSwDeg)>1){
+    dims+=`<text x="${(rootQC_x+tipQC_x)/2+8}" y="${oy-3}" fill="#51cf66" font-size="8" font-family="JetBrains Mono">Λ_c/4 ${qcSwDeg.toFixed(1)}°</text>`;
+  }
+
+  // 10. Surface alaire
+  dims+=`<text x="${W-mg+10}" y="${H-15}" fill="var(--text2)" font-size="10" font-family="JetBrains Mono" text-anchor="end">S = ${(p.S*1e4).toFixed(0)} cm² (${p.S.toFixed(4)} m²)</text>`;
+
+  // 11. Dihedral & twist in corner
+  dims+=`<text x="${W-mg+10}" y="${H-30}" fill="var(--text2)" font-size="9" font-family="JetBrains Mono" text-anchor="end">Dièdre ${p.di}° · Vrillage ${p.tw}°</text>`;
+
+  // 12. Segment lines for 3D printing
+  const nSeg=Math.ceil(hbPx/(0.20*sc));
+  if(nSeg>1){
+    const segPx=hbPx/nSeg;
+    for(let i=1;i<nSeg;i++){
+      const sy=oy-i*segPx;
+      const sy2=oy+i*segPx;
+      dims+=`<line x1="${Math.min(rootLE[0],tipLE[0])-5}" y1="${sy}" x2="${Math.max(rootTE[0],tipTE[0])+5}" y2="${sy}" stroke="rgba(255,255,255,0.06)" stroke-width="0.5" stroke-dasharray="3 4"/>`;
+      dims+=`<line x1="${Math.min(rootLE[0],tipLE[0])-5}" y1="${sy2}" x2="${Math.max(rootTE[0],tipTE[0])+5}" y2="${sy2}" stroke="rgba(255,255,255,0.06)" stroke-width="0.5" stroke-dasharray="3 4"/>`;
+    }
+    // Segment length label
+    const segMM=((p.b/2)/nSeg*1000).toFixed(0);
+    dims+=`<text x="${Math.max(rootTE[0],tipTE[0])+10}" y="${oy-segPx/2+4}" fill="rgba(255,255,255,0.25)" font-size="8" font-family="JetBrains Mono">${segMM}mm/seg</text>`;
+  }
 
   svg.innerHTML=`
     <defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0L0 0 0 20" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/></pattern></defs>
     <rect width="${W}" height="${H}" fill="url(#g)"/>
     <path d="${pathD}" fill="rgba(77,171,247,0.12)" stroke="#4dabf7" stroke-width="2"/>
     ${extras}
-    ${isAvenger?
-      `<ellipse cx="${ox+cr_px*0.35}" cy="${oy}" rx="${fuseW}" ry="${fuseH/2}" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>`:
-      `<rect x="${ox-fuseW/2}" y="${oy-fuseH/2}" width="${fuseW}" height="${fuseH}" rx="7" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>`
-    }
+    ${fuseStr}
     <circle cx="${ox}" cy="${oy}" r="3.5" fill="#ffa94d" opacity="0.8"/>
     <text x="${ox+7}" y="${oy-5}" fill="#ffa94d" font-size="9" font-family="JetBrains Mono">CG</text>
-    <!-- Envergure -->
-    <line x1="${ox-cr_px*0.5-20}" y1="${oy-hbPx}" x2="${ox-cr_px*0.5-20}" y2="${oy+hbPx}" stroke="#74c0fc" stroke-width="1" stroke-dasharray="4 3" opacity="0.4"/>
-    <text x="${ox-cr_px*0.5-32}" y="${oy+4}" class="da" text-anchor="middle" transform="rotate(-90,${ox-cr_px*0.5-32},${oy})">${bLbl}</text>
-    <!-- Corde root -->
-    <text x="${ox+cr_px*0.4}" y="${oy+fuseH/2+16}" class="da" text-anchor="middle">${crLbl}</text>
-    ${p.ct>0.001?`<text x="${rLE[rLE.length-1][0]+15}" y="${rLE[rLE.length-1][1]-6}" class="da">${ctLbl}</text>`:''}
+    ${dims}
   `;
 }
 
