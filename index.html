@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wing Designer — Dimensionnement Voilure</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0c0e14; --surface: #13161f; --surface2: #1a1e2a; --border: #252a3a;
+    --text: #e2e4ea; --text2: #8a8fa3; --accent: #4dabf7; --accent2: #74c0fc;
+    --green: #51cf66; --orange: #ffa94d; --red: #ff6b6b; --yellow: #ffe066;
+  }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  .app { max-width:1440px; margin:0 auto; padding:20px 16px; }
+  header { text-align:center; margin-bottom:22px; }
+  header h1 { font-size:1.5rem; font-weight:700; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  header p { color:var(--text2); font-size:0.82rem; margin-top:3px; }
+  .layout { display:grid; grid-template-columns:350px 1fr; gap:16px; }
+  @media(max-width:960px){ .layout{grid-template-columns:1fr;} }
+  .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .panel-title { font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); margin-bottom:12px; }
+  .control-group { margin-bottom:11px; }
+  .control-group label { display:flex; justify-content:space-between; align-items:baseline; font-size:0.8rem; color:var(--text2); margin-bottom:4px; }
+  .control-group label .val { font-family:'JetBrains Mono',monospace; font-size:0.76rem; color:var(--accent2); font-weight:500; }
+  input[type="range"] { -webkit-appearance:none; width:100%; height:5px; background:var(--surface2); border-radius:3px; outline:none; border:1px solid var(--border); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; width:15px; height:15px; border-radius:50%; background:var(--accent); cursor:pointer; box-shadow:0 0 6px rgba(77,171,247,0.4); }
+  select { width:100%; padding:7px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:0.8rem; outline:none; cursor:pointer; }
+  select:focus { border-color:var(--accent); }
+  .separator { border:none; border-top:1px solid var(--border); margin:13px 0; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+  @media(max-width:700px){ .kpis{grid-template-columns:repeat(2,1fr);} }
+  .kpi { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px; text-align:center; }
+  .kpi .kv { font-family:'JetBrains Mono',monospace; font-size:1.1rem; font-weight:600; }
+  .kpi .kl { font-size:0.65rem; color:var(--text2); margin-top:1px; text-transform:uppercase; letter-spacing:0.04em; }
+  .kpi .ku { font-size:0.7rem; color:var(--text2); }
+  .sg { color:var(--green); } .sw { color:var(--orange); } .sb { color:var(--red); }
+  .viz-panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; position:relative; margin-bottom:12px; }
+  .viz-panel svg { width:100%; height:auto; display:block; }
+  .viz-label { position:absolute; top:8px; right:12px; font-size:0.65rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text2); background:var(--surface); padding:2px 6px; border-radius:4px; border:1px solid var(--border); z-index:1; }
+  .alerts { margin-top:8px; }
+  .alert { display:flex; align-items:center; gap:7px; padding:7px 10px; border-radius:8px; font-size:0.75rem; margin-bottom:5px; }
+  .alert-warn { background:rgba(255,169,77,0.1); border:1px solid rgba(255,169,77,0.2); color:var(--orange); }
+  .alert-ok { background:rgba(81,207,102,0.1); border:1px solid rgba(81,207,102,0.2); color:var(--green); }
+  .alert-bad { background:rgba(255,107,107,0.1); border:1px solid rgba(255,107,107,0.2); color:var(--red); }
+  .pinfo { margin-top:8px; padding:10px; background:var(--surface2); border-radius:8px; border:1px solid var(--border); }
+  .pinfo h4 { font-size:0.72rem; color:var(--accent); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em; }
+  .pinfo p { font-size:0.74rem; color:var(--text2); line-height:1.45; }
+  .wing-desc { padding:10px; background:var(--surface2); border-radius:8px; border:1px solid var(--border); margin-bottom:11px; }
+  .wing-desc h4 { font-size:0.72rem; color:var(--yellow); margin-bottom:3px; }
+  .wing-desc p { font-size:0.73rem; color:var(--text2); line-height:1.4; }
+  .da { font-family:'JetBrains Mono',monospace; font-size:10px; fill:var(--accent2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Wing Designer</h1>
+    <p>Dimensionnement interactif — S requise auto-calculée · 16 types de voilure</p>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="panel">
+        <div class="panel-title">Paramètres de vol</div>
+        <div class="control-group">
+          <label>MTOW <span class="val" id="v_mass">1.50 kg</span></label>
+          <input type="range" id="s_mass" min="0.5" max="5" step="0.05" value="1.5">
+        </div>
+        <div class="control-group">
+          <label>V décrochage <span class="val" id="v_vs">10.0 m/s</span></label>
+          <input type="range" id="s_vs" min="6" max="20" step="0.5" value="10">
+        </div>
+        <div class="control-group">
+          <label>CL max <span class="val" id="v_cl">1.20</span></label>
+          <input type="range" id="s_cl" min="0.6" max="1.8" step="0.05" value="1.2">
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Type de voilure</div>
+        <div class="control-group">
+          <select id="s_pf">
+            <optgroup label="Classiques">
+              <option value="rect">Rectangulaire</option>
+              <option value="trap" selected>Trapézoïdale</option>
+              <option value="ellip">Elliptique (Spitfire)</option>
+            </optgroup>
+            <optgroup label="Delta &amp; Flèche">
+              <option value="delta">Delta pure</option>
+              <option value="ddelta">Double Delta (Draken)</option>
+              <option value="ogive">Ogivale (Concorde)</option>
+              <option value="cranked">Cranked Arrow (F-16XL)</option>
+              <option value="swept">Flèche classique</option>
+              <option value="avenger">Blended Swept (Avenger)</option>
+            </optgroup>
+            <optgroup label="Avant-garde">
+              <option value="fsw">Flèche inversée (X-29)</option>
+              <option value="invtaper">Effilement inversé</option>
+              <option value="mwing">Aile en M</option>
+              <option value="wwing">Aile en W</option>
+            </optgroup>
+            <optgroup label="Farfelues / Exotiques">
+              <option value="biplane">Biplan</option>
+              <option value="tandem">Tandem</option>
+              <option value="boxwing">Box Wing (Prandtl)</option>
+              <option value="joined">Joined Wing</option>
+              <option value="annular">Annulaire (Ring Wing)</option>
+              <option value="xwing">X-Wing</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="wing-desc" id="wing_desc"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Géométrie</div>
+        <div class="control-group">
+          <label>Allongement (AR) <span class="val" id="v_ar">7.0</span></label>
+          <input type="range" id="s_ar" min="1.5" max="16" step="0.5" value="7">
+        </div>
+        <div class="control-group" id="grp_taper">
+          <label>Effilement (λ) <span class="val" id="v_tp">0.50</span></label>
+          <input type="range" id="s_tp" min="0.05" max="1.0" step="0.05" value="0.5">
+        </div>
+        <div class="control-group" id="grp_sweep">
+          <label>Flèche BA <span class="val" id="v_sw">0°</span></label>
+          <input type="range" id="s_sw" min="0" max="70" step="1" value="0">
+        </div>
+        <div class="control-group">
+          <label>Dièdre <span class="val" id="v_di">4.0°</span></label>
+          <input type="range" id="s_di" min="-5" max="15" step="0.5" value="4">
+        </div>
+        <div class="control-group">
+          <label>Vrillage <span class="val" id="v_tw">-2.5°</span></label>
+          <input type="range" id="s_tw" min="-6" max="2" step="0.5" value="-2.5">
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Profil</div>
+        <div class="control-group">
+          <select id="s_pr">
+            <option value="e387" selected>Eppler E387 (9%)</option>
+            <option value="sd7037">Selig SD7037 (9.2%)</option>
+            <option value="ag35">AG35 Drela (8.4%)</option>
+            <option value="clarky">Clark Y (11.7%)</option>
+            <option value="naca2412">NACA 2412 (12%)</option>
+            <option value="naca0012">NACA 0012 symétrique (12%)</option>
+          </select>
+        </div>
+        <div class="pinfo" id="pinfo"></div>
+      </div>
+
+      <div class="alerts" id="alerts"></div>
+    </div>
+
+    <div>
+      <div class="kpis" id="kpis"></div>
+      <div class="viz-panel">
+        <span class="viz-label">Vue de dessus</span>
+        <svg id="svgT" viewBox="0 0 700 480"></svg>
+      </div>
+      <div class="viz-panel">
+        <span class="viz-label">Vue de face</span>
+        <svg id="svgF" viewBox="0 0 700 250"></svg>
+      </div>
+      <div class="viz-panel">
+        <span class="viz-label">Profil</span>
+        <svg id="svgP" viewBox="0 0 700 180"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const RHO=1.225;
+
+const PF={
+  rect:{name:"Rectangulaire",desc:"Simple, facile à imprimer segment par segment. Distribution de portance non optimale (traînée induite élevée). Décrochage simultané sur toute l'envergure — prévoir du vrillage.",hasTaper:false,hasSweep:false,defAR:7,defSw:0},
+  trap:{name:"Trapézoïdale",desc:"Meilleur compromis aéro/structure/fabrication. Distribution de portance proche de l'elliptique avec λ≈0.45. Standard pour les drones et avions légers.",hasTaper:true,hasSweep:true,defAR:7,defSw:0},
+  ellip:{name:"Elliptique (Spitfire)",desc:"Distribution de portance idéale → traînée induite minimale théorique. Chaque segment d'aile a une corde différente — cauchemar en impression 3D. Magnifique esthétiquement.",hasTaper:false,hasSweep:false,defAR:7,defSw:0},
+  delta:{name:"Delta pure",desc:"Triangle. Énorme surface pour peu d'envergure → drone très compact ! Vortex d'apex à haute incidence. Faible allongement = forte traînée induite mais structure naturellement rigide. Profil fin recommandé.",hasTaper:false,hasSweep:false,defAR:2.5,defSw:0},
+  ddelta:{name:"Double Delta (Draken)",desc:"Deux deltas imbriqués avec cassure en mi-envergure. Le delta intérieur (forte flèche) génère un vortex puissant qui ré-énergise l'écoulement du delta extérieur. Inspiré du Saab J-35 Draken.",hasTaper:false,hasSweep:false,defAR:3,defSw:0},
+  ogive:{name:"Ogivale (Concorde)",desc:"Bord d'attaque en courbe S continue. Génère des nappes tourbillonnaires progressives le long de l'envergure. Aéro complexe et non-linéaire. Le Concorde en est l'icône.",hasTaper:false,hasSweep:false,defAR:2.5,defSw:0},
+  cranked:{name:"Cranked Arrow (F-16XL)",desc:"Delta avec cassure (crank) : forte flèche interne pour les vortex, flèche modérée externe pour le contrôle en roulis. Compromis delta/trapézoïdale. Inspiré du F-16XL.",hasTaper:true,hasSweep:false,defAR:3,defSw:0},
+  swept:{name:"Flèche classique",desc:"Aile en flèche comme un avion de ligne. Retarde les effets de compressibilité (inutile sur un drone lent, mais ça a du style). Dièdre effectif naturel. Tendance au tip stall.",hasTaper:true,hasSweep:true,defAR:7,defSw:30},
+  avenger:{name:"Blended Swept (Avenger)",desc:"Voilure du General Atomics Avenger (Predator C). Aile en flèche modérée (~17°) avec fort effilement (λ≈0.25) et raccord emplanture/fuselage très large et lissé (blended wing-body). La corde d'emplanture énorme permet de loger carburant, charges internes et systèmes. Profil épais à l'emplanture, fin au saumon. Excellente endurance et volume interne. Style UCAV furtif.",hasTaper:true,hasSweep:true,defAR:8,defSw:17},
+  fsw:{name:"Flèche inversée (X-29)",desc:"La flèche va vers l'AVANT ! Décrochage à l'emplanture d'abord → ailerons toujours efficaces. Mais divergence aéroélastique et instabilité longitudinale → stabilisation active obligatoire. Grumman X-29.",hasTaper:true,hasSweep:true,defAR:6,defSw:30},
+  invtaper:{name:"Effilement inversé",desc:"Le saumon est PLUS LARGE que l'emplanture. Distribution de portance inverse, structurellement absurde (moments de flexion maximaux au saumon). Mais le décrochage commence à l'emplanture → contrôle en roulis garanti. Curiosité aérodynamique pure.",hasTaper:true,hasSweep:false,defAR:6,defSw:0},
+  mwing:{name:"Aile en M",desc:"Flèche positive puis négative, formant un M vu de dessus. Le saumon avance. Réduit les charges de flexion au saumon. Compromis stabilité/manoeuvrabilité. Visuellement spectaculaire. Certains projets de drones militaires l'utilisent.",hasTaper:true,hasSweep:false,defAR:7,defSw:0},
+  wwing:{name:"Aile en W",desc:"Inverse du M : flèche négative à l'emplanture puis positive au saumon. Peu utilisé en pratique mais stabilise les vortex de bord d'attaque. Si tu imprimes ça, envoie une photo.",hasTaper:true,hasSweep:false,defAR:7,defSw:0},
+  biplane:{name:"Biplan",desc:"Deux ailes superposées ! Double la surface pour une envergure donnée → ultra-compact. Forte traînée d'interférence entre les deux ailes mais structure en caisson très rigide. Nostalgie WWI et compacité maximale pour l'impression 3D.",hasTaper:true,hasSweep:false,defAR:5,defSw:0},
+  tandem:{name:"Tandem",desc:"Deux ailes l'une derrière l'autre. L'aile arrière vole dans le sillage (downwash) de l'avant → efficacité réduite. Mais la plage de CG est très tolérante et la redondance structurale est intéressante. Utilisé sur certains drones ISR.",hasTaper:true,hasSweep:false,defAR:6,defSw:0},
+  boxwing:{name:"Box Wing (Prandtl)",desc:"Les saumons sont reliés par des winglets verticaux formant un cadre fermé. En théorie, la traînée induite minimale pour une envergure donnée (meilleur qu'une elliptique !). Ludwig Prandtl en rêvait en 1924. Complexe mais imprimable !",hasTaper:true,hasSweep:true,defAR:6,defSw:10},
+  joined:{name:"Joined Wing",desc:"Aile avant en flèche + aile arrière en flèche inversée, jointes aux saumons. Structure en losange ultra-rigide avec un ratio masse/rigidité imbattable. Projet SensorCraft de l'USAF. Spectaculaire à imprimer.",hasTaper:true,hasSweep:false,defAR:7,defSw:0},
+  annular:{name:"Annulaire (Ring Wing)",desc:"L'aile est un ANNEAU ! Portance sur toute la circonférence, pas de vortex de saumon → traînée induite théoriquement nulle. Vole étonnamment bien et très stable. Un OVNI imprimable. La finesse n'est pas top mais le fun est maximal.",hasTaper:false,hasSweep:false,defAR:3,defSw:0},
+  xwing:{name:"X-Wing",desc:"Quatre demi-ailes disposées en X. Concept NASA/DARPA d'un rotor qui se fige en vol pour devenir une voilure fixe. En pratique : traînée d'interférence massive au croisement. Mais le look est absolument dément. Imprime-le, ose.",hasTaper:true,hasSweep:false,defAR:5,defSw:0},
+};
+
+const PROF={
+  e387:{name:"Eppler E387",thick:9,clmax:1.2,fin:55,desc:"Polyvalent bas Re (100-300k). Référence UIUC. 9% d'épaisseur.",
+    u:[[0,0],[.013,.019],[.05,.037],[.1,.051],[.2,.067],[.3,.073],[.4,.072],[.5,.065],[.6,.054],[.7,.041],[.8,.027],[.9,.014],[1,0]],
+    l:[[0,0],[.013,-.014],[.05,-.022],[.1,-.027],[.2,-.028],[.3,-.024],[.4,-.019],[.5,-.014],[.6,-.009],[.7,-.006],[.8,-.004],[.9,-.002],[1,0]]},
+  sd7037:{name:"Selig SD7037",thick:9.2,clmax:1.25,fin:58,desc:"Décrochage très doux — idéal premier drone. Conçu pour le bas Re.",
+    u:[[0,0],[.013,.021],[.05,.040],[.1,.054],[.2,.070],[.3,.075],[.4,.073],[.5,.066],[.6,.055],[.7,.042],[.8,.028],[.9,.014],[1,0]],
+    l:[[0,0],[.013,-.012],[.05,-.019],[.1,-.022],[.2,-.022],[.3,-.019],[.4,-.015],[.5,-.011],[.6,-.007],[.7,-.004],[.8,-.003],[.9,-.001],[1,0]]},
+  ag35:{name:"AG35 (Drela)",thick:8.4,clmax:1.15,fin:62,desc:"Finesse exceptionnelle. Profil fin, exigeant en fabrication.",
+    u:[[0,0],[.013,.018],[.05,.034],[.1,.047],[.2,.062],[.3,.067],[.4,.066],[.5,.060],[.6,.050],[.7,.038],[.8,.025],[.9,.012],[1,0]],
+    l:[[0,0],[.013,-.013],[.05,-.020],[.1,-.024],[.2,-.024],[.3,-.020],[.4,-.016],[.5,-.012],[.6,-.008],[.7,-.005],[.8,-.003],[.9,-.001],[1,0]]},
+  clarky:{name:"Clark Y",thick:11.7,clmax:1.3,fin:45,desc:"Intrados plat — le plus facile à imprimer 3D à plat. Épais et tolérant.",
+    u:[[0,0],[.013,.025],[.05,.048],[.1,.067],[.2,.089],[.3,.098],[.4,.098],[.5,.091],[.6,.079],[.7,.063],[.8,.044],[.9,.024],[1,.002]],
+    l:[[0,0],[.013,-.008],[.05,-.010],[.1,-.010],[.2,-.006],[.3,-.003],[.4,-.001],[.5,0],[.6,0],[.7,0],[.8,.001],[.9,.001],[1,.002]]},
+  naca2412:{name:"NACA 2412",thick:12,clmax:1.3,fin:42,desc:"Classique NACA. Épais et robuste. Performances dégradées sous Re 200k.",
+    u:[[0,0],[.013,.027],[.05,.050],[.1,.069],[.2,.091],[.3,.100],[.4,.100],[.5,.092],[.6,.080],[.7,.064],[.8,.045],[.9,.024],[1,0]],
+    l:[[0,0],[.013,-.013],[.05,-.020],[.1,-.024],[.2,-.024],[.3,-.019],[.4,-.014],[.5,-.009],[.6,-.005],[.7,-.002],[.8,-.001],[.9,0],[1,0]]},
+  naca0012:{name:"NACA 0012 (symétrique)",thick:12,clmax:1.05,fin:38,desc:"Symétrique — zéro portance à incidence nulle. Pour deltas, acro, ou empennage.",
+    u:[[0,0],[.013,.022],[.05,.042],[.1,.059],[.2,.078],[.3,.085],[.4,.084],[.5,.078],[.6,.068],[.7,.054],[.8,.038],[.9,.020],[1,0]],
+    l:[[0,0],[.013,-.022],[.05,-.042],[.1,-.059],[.2,-.078],[.3,-.085],[.4,-.084],[.5,-.078],[.6,-.068],[.7,-.054],[.8,-.038],[.9,-.020],[1,0]]},
+};
+
+const $=id=>document.getElementById(id);
+
+function getP(){
+  const m=+$('s_mass').value, vs=+$('s_vs').value, cl=+$('s_cl').value;
+  const ar=+$('s_ar').value, tp=+$('s_tp').value, sw=+$('s_sw').value;
+  const di=+$('s_di').value, tw=+$('s_tw').value;
+  const pf=$('s_pf').value, pr=$('s_pr').value;
+  const W=m*9.81, S=W/(0.5*RHO*vs*vs*cl), b=Math.sqrt(ar*S), cm=S/b;
+  let cr,ct;
+  const pfD=PF[pf];
+  if(pf==='rect'){cr=cm;ct=cm;}
+  else if(pf==='ellip'||pf==='annular'){cr=(4*S)/(Math.PI*b);ct=0;}
+  else if(pf==='delta'){cr=2*S/b;ct=0;}
+  else if(pf==='ddelta'||pf==='ogive'||pf==='cranked'){cr=2*S/b;ct=cr*0.05;}
+  else if(pf==='avenger'){cr=2*cm/(1+tp);ct=tp*cr;}
+  else if(pf==='invtaper'){
+    // tip wider than root: tp represents ct/cr but inverted
+    cr=2*cm/(1+1/Math.max(tp,0.1));
+    ct=cr/Math.max(tp,0.1);
+  }
+  else{cr=2*cm/(1+tp);ct=tp*cr;}
+  const vc=vs*1.4, Re=RHO*vc*cm/1.81e-5, wl=W/S;
+  const prof=PROF[pr];
+  return{m,W,vs,cl,ar,tp,sw,di,tw,pf,pr,S,b,cm,cr,ct,vc,Re,wl,prof,pfD};
+}
+
+function updLabels(p){
+  $('v_mass').textContent=p.m.toFixed(2)+' kg';
+  $('v_vs').textContent=p.vs.toFixed(1)+' m/s';
+  $('v_cl').textContent=p.cl.toFixed(2);
+  $('v_ar').textContent=p.ar.toFixed(1);
+  $('v_tp').textContent=p.tp.toFixed(2);
+  $('v_sw').textContent=p.sw+'°';
+  $('v_di').textContent=p.di.toFixed(1)+'°';
+  $('v_tw').textContent=p.tw.toFixed(1)+'°';
+  $('grp_taper').style.display=p.pfD.hasTaper?'':'none';
+  $('grp_sweep').style.display=p.pfD.hasSweep?'':'none';
+}
+
+function updKPIs(p){
+  const nSeg=Math.ceil((p.b/2)/0.20)*2;
+  $('kpis').innerHTML=`
+    <div class="kpi"><div class="kv">${(p.S*1e4).toFixed(0)} <span class="ku">cm²</span></div><div class="kl">Surface req.</div></div>
+    <div class="kpi"><div class="kv">${(p.b*100).toFixed(0)} <span class="ku">cm</span></div><div class="kl">Envergure</div></div>
+    <div class="kpi"><div class="kv">${(p.cr*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">Corde empl.</div></div>
+    <div class="kpi"><div class="kv">${(p.ct*1000).toFixed(0)} <span class="ku">mm</span></div><div class="kl">Corde saumon</div></div>
+    <div class="kpi"><div class="kv ${p.wl<60?'sg':p.wl<80?'sw':'sb'}">${p.wl.toFixed(1)} <span class="ku">N/m²</span></div><div class="kl">Charge alaire</div></div>
+    <div class="kpi"><div class="kv">${p.vc.toFixed(1)} <span class="ku">m/s</span></div><div class="kl">V croisière</div></div>
+    <div class="kpi"><div class="kv">${(p.Re/1000).toFixed(0)}k</div><div class="kl">Reynolds</div></div>
+    <div class="kpi"><div class="kv">${nSeg}</div><div class="kl">Segments 3D</div></div>`;
+}
+
+function updAlerts(p){
+  const a=[];
+  if(p.wl>80)a.push({t:'bad',m:'Charge alaire >80 N/m² — lancer main très difficile'});
+  else if(p.wl>60)a.push({t:'warn',m:'Charge alaire modérée — lancer ferme nécessaire'});
+  else a.push({t:'ok',m:'Charge alaire OK pour lancer main'});
+  if(p.cr*1000>240)a.push({t:'warn',m:`Corde ${(p.cr*1000).toFixed(0)}mm → limite plateau 220mm, imprimer en diagonale`});
+  if(p.cr*1000>310)a.push({t:'bad',m:'Corde dépasse tout plateau standard !'});
+  if(p.b>1.6)a.push({t:'warn',m:`Envergure ${(p.b*100).toFixed(0)}cm — transport encombrant`});
+  if(p.Re<100000)a.push({t:'bad',m:`Re ${(p.Re/1000).toFixed(0)}k très bas — bulbe laminaire probable`});
+  else if(p.Re<150000)a.push({t:'warn',m:`Re ${(p.Re/1000).toFixed(0)}k — profil bas Re recommandé`});
+  if(p.ar>10)a.push({t:'warn',m:'AR élevé — longeron carbone costaud nécessaire'});
+  if(['delta','ddelta','ogive','cranked'].includes(p.pf)&&p.ar>4)a.push({t:'warn',m:'AR élevé pour un delta — réduire vers 2-3'});
+  if(p.pf==='annular')a.push({t:'warn',m:'Annulaire : calculs indicatifs — aéro très non-linéaire !'});
+  if(p.pf==='xwing')a.push({t:'warn',m:'X-Wing : traînée d\'interférence massive — pour le fun !'});
+  if(p.pf==='fsw')a.push({t:'warn',m:'Flèche inversée → instable — contrôle actif obligatoire'});
+  if(p.pf==='invtaper')a.push({t:'warn',m:'Effilement inversé → flexion maximale au saumon — renforcer le longeron'});
+  if(p.pf==='avenger')a.push({t:'ok',m:'Avenger style : large emplanture = volume interne max, idéal pour embarquer des systèmes'});
+  if(p.pf==='avenger'&&p.tp>0.4)a.push({t:'warn',m:'Avenger typique : effilement λ≈0.25. Réduire λ pour le look authentique'});
+  if(p.pf==='biplane')a.push({t:'ok',m:'Biplan : surface doublée, envergure réduite — compact !'});
+  if(p.pf==='boxwing')a.push({t:'ok',m:'Box Wing : traînée induite minimale théorique pour cette envergure'});
+  const ic={ok:'✓',warn:'⚠',bad:'✗'};
+  $('alerts').innerHTML=a.map(x=>`<div class="alert alert-${x.t}"><span>${ic[x.t]}</span> ${x.m}</div>`).join('');
+}
+
+function updInfo(p){
+  $('wing_desc').innerHTML=`<h4>${p.pfD.name}</h4><p>${p.pfD.desc}</p>`;
+  $('pinfo').innerHTML=`<h4>${p.prof.name}</h4><p>${p.prof.desc}</p>
+    <p style="margin-top:4px;color:var(--accent2)">Ép. ${p.prof.thick}% · CLmax ~${p.prof.clmax} · Finesse ~${p.prof.fin}</p>`;
+}
+
+// ── HALF WING SHAPE GENERATOR ──
+// Returns LE and TE point arrays in meters, x=chordwise (aft+), y=spanwise (out+)
+function halfWing(p){
+  const hb=p.b/2, cr=p.cr, ct=p.ct, swR=p.sw*Math.PI/180, tp=p.tp;
+  switch(p.pf){
+    case 'rect':
+      return{le:[[0,0],[0,hb]],te:[[cr,0],[cr,hb]]};
+    case 'trap':{
+      const d=Math.tan(swR)*hb, leT=d+(cr-ct)*0.25;
+      return{le:[[0,0],[leT,hb]],te:[[cr,0],[leT+ct,hb]]};
+    }
+    case 'ellip':{
+      const n=30,le=[],te=[];
+      for(let i=0;i<=n;i++){const f=i/n,y=f*hb,c=cr*Math.sqrt(Math.max(0,1-f*f));
+        le.push([cr/2-c/2,y]);te.push([cr/2+c/2,y]);}
+      return{le,te};
+    }
+    case 'delta':
+      return{le:[[0,0],[cr,hb]],te:[[cr,0],[cr,hb]]};
+    case 'ddelta':{
+      const mY=hb*0.38, mC=cr*0.42, leM=cr-mC*0.8;
+      return{le:[[0,0],[leM,mY],[cr*0.97,hb]],te:[[cr,0],[leM+mC,mY],[cr*0.97+ct,hb]]};
+    }
+    case 'ogive':{
+      const n=30,le=[],te=[];
+      for(let i=0;i<=n;i++){const f=i/n,y=f*hb;
+        const lx=cr*(0.75*f*f+0.25*f);
+        const c=cr*(1-0.65*f-0.3*f*f);
+        le.push([lx,y]);te.push([lx+Math.max(c,ct),y]);}
+      return{le,te};
+    }
+    case 'cranked':{
+      const cY=hb*0.35, cLE=cr*0.5, cC=cr*0.38;
+      return{le:[[0,0],[cLE,cY],[cr*0.92,hb]],te:[[cr,0],[cLE+cC,cY],[cr*0.92+ct,hb]]};
+    }
+    case 'swept':{
+      const d=Math.tan(swR)*hb;
+      return{le:[[0,0],[d,hb]],te:[[cr,0],[d+ct,hb]]};
+    }
+    case 'avenger':{
+      // Blended wing-body: curved LE near root that smoothly merges into straight swept LE
+      const n=20,le=[],te=[];
+      const swEff=17*Math.PI/180; // ~17° LE sweep
+      for(let i=0;i<=n;i++){
+        const f=i/n, y=f*hb;
+        // LE: blended curve near root (cubic ease-out), then straight sweep
+        const blendZone=0.25; // inner 25% of span is blended
+        let leX;
+        if(f<blendZone){
+          const t=f/blendZone;
+          // Cubic ease from behind root (negative sweep near fuselage) to sweep line
+          const straightX=Math.tan(swEff)*y;
+          const rootPull=-cr*0.15*(1-t)*(1-t)*(1-t); // pulls LE aft near root
+          leX=straightX+rootPull;
+        } else {
+          leX=Math.tan(swEff)*y;
+        }
+        // TE: gentle taper, slight forward sweep on TE (characteristic of Avenger)
+        const chord=cr+(ct-cr)*f;
+        te.push([leX+chord,y]);
+        le.push([leX,y]);
+      }
+      return{le,te};
+    }
+    case 'fsw':{
+      const d=-Math.tan(swR)*hb;
+      return{le:[[0,0],[d,hb]],te:[[cr,0],[d+ct,hb]]};
+    }
+    case 'invtaper':{
+      const off=(ct-cr)*0.25;
+      return{le:[[0,0],[-off,hb]],te:[[cr,0],[-off+ct,hb]]};
+    }
+    case 'mwing':{
+      const mY=hb*0.5, sA=25*Math.PI/180, sB=-20*Math.PI/180;
+      const l1=Math.tan(sA)*mY, l2=l1+Math.tan(sB)*(hb-mY), mC=cr*0.7;
+      return{le:[[0,0],[l1,mY],[l2,hb]],te:[[cr,0],[l1+mC,mY],[l2+ct,hb]]};
+    }
+    case 'wwing':{
+      const mY=hb*0.5, sA=-20*Math.PI/180, sB=25*Math.PI/180;
+      const l1=Math.tan(sA)*mY, l2=l1+Math.tan(sB)*(hb-mY), mC=cr*0.7;
+      return{le:[[0,0],[l1,mY],[l2,hb]],te:[[cr,0],[l1+mC,mY],[l2+ct,hb]]};
+    }
+    default:{
+      const d=Math.tan(swR)*hb, leT=d+(cr-ct)*0.25;
+      return{le:[[0,0],[leT,hb]],te:[[cr,0],[leT+ct,hb]]};
+    }
+  }
+}
+
+// ── TOP VIEW ──
+function drawTop(p){
+  const svg=$('svgT'), W=700, H=480, cx=W/2, cy=H/2;
+
+  if(p.pf==='annular'){
+    const sc=Math.min(W*0.7,H*0.7)/(p.b);
+    const rO=(p.b/2)*sc, rI=rO-p.cr*sc;
+    svg.innerHTML=`
+      <defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0L0 0 0 20" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/></pattern></defs>
+      <rect width="${W}" height="${H}" fill="url(#g)"/>
+      <circle cx="${cx}" cy="${cy}" r="${rO}" fill="rgba(77,171,247,0.1)" stroke="#4dabf7" stroke-width="2"/>
+      <circle cx="${cx}" cy="${cy}" r="${Math.max(rI,5)}" fill="var(--bg)" stroke="#4dabf7" stroke-width="2"/>
+      <rect x="${cx-20}" y="${cy-rO*0.35}" width="40" height="${rO*0.7}" rx="7" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+      <circle cx="${cx}" cy="${cy}" r="3" fill="#ffa94d"/>
+      <text x="${cx+7}" y="${cy-5}" fill="#ffa94d" font-size="9" font-family="JetBrains Mono">CG</text>
+      <text x="${cx}" y="${cy+rO+20}" class="da" text-anchor="middle">Ø ext ${(p.b*100).toFixed(0)} cm · corde ${(p.cr*1000).toFixed(0)} mm</text>`;
+    return;
+  }
+
+  const hw=halfWing(p);
+  // Find extents for scaling
+  let allX=[],allY=[];
+  [...hw.le,...hw.te].forEach(([x,y])=>{allX.push(x);allY.push(y);allY.push(-y);});
+  const xMin=Math.min(...allX),xMax=Math.max(...allX),yMax=Math.max(...allY.map(Math.abs));
+  const xSpan=xMax-xMin||0.01, ySpan=yMax*2||0.01;
+  const sc=Math.min((W*0.72)/ySpan,(H*0.62)/xSpan);
+  const ox=cx-(xMin+xSpan/2)*sc, oy=cy;
+
+  function toS(pts,mir){return pts.map(([x,y])=>[ox+x*sc, oy+(mir?1:-1)*y*sc]);}
+
+  const rLE=toS(hw.le,false), rTE=toS(hw.te,false);
+  const lLE=toS(hw.le,true), lTE=toS(hw.te,true);
+  const all=[...rLE,...rTE.slice().reverse(),...lTE,...lLE.slice().reverse()];
+  const pathD='M'+all.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')+' Z';
+
+  let extras='';
+  const cr_px=p.cr*sc;
+
+  // Biplane: second wing offset aft
+  if(p.pf==='biplane'){
+    const off=cr_px*0.7;
+    const a2=all.map(([x,y])=>[x+off,y]);
+    extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    extras+=`<text x="${ox+cr_px+off*0.6}" y="${oy-yMax*sc-12}" fill="var(--yellow)" font-size="9" font-family="JetBrains Mono">Aile inférieure</text>`;
+  }
+  // Tandem: second wing behind
+  if(p.pf==='tandem'){
+    const off=cr_px*2.5, sc2=0.65;
+    const a2=all.map(([x,y])=>[ox+(x-ox)*sc2+off, oy+(y-oy)*sc2]);
+    extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    extras+=`<text x="${a2[0][0]+20}" y="${oy-yMax*sc*0.4-12}" fill="var(--yellow)" font-size="9" font-family="JetBrains Mono">Aile arrière (65%)</text>`;
+  }
+  // Box wing: winglets + upper wing
+  if(p.pf==='boxwing'){
+    const wlLen=cr_px*0.55;
+    const tipR=rLE[rLE.length-1], tipL=lLE[lLE.length-1];
+    extras+=`<line x1="${tipR[0]}" y1="${tipR[1]}" x2="${tipR[0]-wlLen}" y2="${tipR[1]}" stroke="#ffa94d" stroke-width="2.5"/>`;
+    extras+=`<line x1="${tipL[0]}" y1="${tipL[1]}" x2="${tipL[0]-wlLen}" y2="${tipL[1]}" stroke="#ffa94d" stroke-width="2.5"/>`;
+    const uSc=0.55;
+    const a2=all.map(([x,y])=>[ox+(x-ox)*uSc-wlLen, oy+(y-oy)*0.82]);
+    extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    extras+=`<text x="${a2[0][0]+10}" y="${oy-yMax*sc*0.6}" fill="var(--yellow)" font-size="9" font-family="JetBrains Mono">Aile haute</text>`;
+  }
+  // Joined wing: rear wing with reversed sweep joining at tips
+  if(p.pf==='joined'){
+    const off=cr_px*1.8, jSc=0.55;
+    // Reversed sweep rear wing
+    const rHW2=halfWing({...p,pf:'fsw',sw:25,cr:p.cr*jSc,ct:p.ct*jSc});
+    const r2LE=toS(rHW2.le,false).map(([x,y])=>[x+off,y]);
+    const r2TE=toS(rHW2.te,false).map(([x,y])=>[x+off,y]);
+    const l2LE=toS(rHW2.le,true).map(([x,y])=>[x+off,y]);
+    const l2TE=toS(rHW2.te,true).map(([x,y])=>[x+off,y]);
+    const a2=[...r2LE,...r2TE.slice().reverse(),...l2TE,...l2LE.slice().reverse()];
+    extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    // Join lines at tips
+    const tipFR=rLE[rLE.length-1],tipBR=r2LE[r2LE.length-1];
+    const tipFL=lLE[lLE.length-1],tipBL=l2LE[l2LE.length-1];
+    extras+=`<line x1="${tipFR[0]}" y1="${tipFR[1]}" x2="${tipBR[0]}" y2="${tipBR[1]}" stroke="#ffa94d" stroke-width="2" opacity="0.6"/>`;
+    extras+=`<line x1="${tipFL[0]}" y1="${tipFL[1]}" x2="${tipBL[0]}" y2="${tipBL[1]}" stroke="#ffa94d" stroke-width="2" opacity="0.6"/>`;
+    extras+=`<text x="${(tipFR[0]+tipBR[0])/2}" y="${tipFR[1]-8}" fill="var(--yellow)" font-size="8" font-family="JetBrains Mono" text-anchor="middle">jonction</text>`;
+  }
+  // X-Wing: rotated copy
+  if(p.pf==='xwing'){
+    const ang=70*Math.PI/180;
+    const a2=all.map(([x,y])=>{const dx=x-ox,dy=y-oy;return[ox+dx*Math.cos(ang)-dy*Math.sin(ang),oy+dx*Math.sin(ang)+dy*Math.cos(ang)];});
+    extras+=`<path d="M${a2.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')} Z" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+  }
+
+  // Avenger: blended wide fuselage + V-tail hint
+  if(p.pf==='avenger'){
+    // V-tail
+    const vtLen=cr_px*0.45, vtSw=cr_px*0.12;
+    extras+=`<polygon points="${ox+cr_px*0.85},${oy} ${ox+cr_px*0.85+vtLen},${oy-vtSw*2.5} ${ox+cr_px*0.85+vtLen+vtSw*0.5},${oy-vtSw*2}" fill="rgba(255,169,77,0.1)" stroke="#ffa94d" stroke-width="1.5"/>`;
+    extras+=`<polygon points="${ox+cr_px*0.85},${oy} ${ox+cr_px*0.85+vtLen},${oy+vtSw*2.5} ${ox+cr_px*0.85+vtLen+vtSw*0.5},${oy+vtSw*2}" fill="rgba(255,169,77,0.1)" stroke="#ffa94d" stroke-width="1.5"/>`;
+    extras+=`<text x="${ox+cr_px*0.85+vtLen+10}" y="${oy-vtSw*2.5-4}" fill="var(--yellow)" font-size="8" font-family="JetBrains Mono">V-tail</text>`;
+  }
+
+  const isAvenger=p.pf==='avenger';
+  const fuseW=isAvenger?cr_px*0.35:35, fuseH=isAvenger?cr_px*1.4:cr_px*1.1;
+  const hbPx=yMax*sc;
+  const bLbl=(p.b*100).toFixed(0)+' cm';
+  const crLbl=(p.cr*1000).toFixed(0)+' mm';
+  const ctLbl=(p.ct*1000).toFixed(0)+' mm';
+
+  svg.innerHTML=`
+    <defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0L0 0 0 20" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="0.5"/></pattern></defs>
+    <rect width="${W}" height="${H}" fill="url(#g)"/>
+    <path d="${pathD}" fill="rgba(77,171,247,0.12)" stroke="#4dabf7" stroke-width="2"/>
+    ${extras}
+    ${isAvenger?
+      `<ellipse cx="${ox+cr_px*0.35}" cy="${oy}" rx="${fuseW}" ry="${fuseH/2}" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>`:
+      `<rect x="${ox-fuseW/2}" y="${oy-fuseH/2}" width="${fuseW}" height="${fuseH}" rx="7" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>`
+    }
+    <circle cx="${ox}" cy="${oy}" r="3.5" fill="#ffa94d" opacity="0.8"/>
+    <text x="${ox+7}" y="${oy-5}" fill="#ffa94d" font-size="9" font-family="JetBrains Mono">CG</text>
+    <!-- Envergure -->
+    <line x1="${ox-cr_px*0.5-20}" y1="${oy-hbPx}" x2="${ox-cr_px*0.5-20}" y2="${oy+hbPx}" stroke="#74c0fc" stroke-width="1" stroke-dasharray="4 3" opacity="0.4"/>
+    <text x="${ox-cr_px*0.5-32}" y="${oy+4}" class="da" text-anchor="middle" transform="rotate(-90,${ox-cr_px*0.5-32},${oy})">${bLbl}</text>
+    <!-- Corde root -->
+    <text x="${ox+cr_px*0.4}" y="${oy+fuseH/2+16}" class="da" text-anchor="middle">${crLbl}</text>
+    ${p.ct>0.001?`<text x="${rLE[rLE.length-1][0]+15}" y="${rLE[rLE.length-1][1]-6}" class="da">${ctLbl}</text>`:''}
+  `;
+}
+
+// ── FRONT VIEW ──
+function drawFront(p){
+  const svg=$('svgF'), W=700, H=250, cx=W/2, cy=H*0.55;
+
+  if(p.pf==='annular'){
+    const sc=Math.min(W*0.6,H*0.7)/p.b;
+    const r=(p.b/2)*sc;
+    svg.innerHTML=`<rect width="${W}" height="${H}" fill="transparent"/>
+      <ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r*0.55}" fill="rgba(77,171,247,0.08)" stroke="#4dabf7" stroke-width="2"/>
+      <ellipse cx="${cx}" cy="${cy}" rx="16" ry="12" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+      <text x="${cx}" y="${H-10}" class="da" text-anchor="middle">Ø ${(p.b*100).toFixed(0)} cm</text>`;
+    return;
+  }
+
+  const sc=(W*0.8)/p.b;
+  const hb=(p.b/2)*sc;
+  const dR=p.di*Math.PI/180;
+  const tipR=hb*Math.sin(dR), tipX=hb*Math.cos(dR);
+  const thk=p.prof.thick/100;
+  const rH=(p.cr*sc*thk)/2;
+  const ctEff=(['ellip','delta'].includes(p.pf)?p.cr*0.1:p.ct);
+  const tH=(ctEff*sc*thk)/2;
+
+  let extra='';
+  if(p.pf==='biplane'){
+    const gap=rH*6;
+    extra+=`
+      <polygon points="${cx},${cy-gap-rH} ${cx+tipX},${cy-gap-tipR-tH} ${cx+tipX},${cy-gap-tipR+tH} ${cx},${cy-gap+rH}" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <polygon points="${cx},${cy-gap-rH} ${cx-tipX},${cy-gap-tipR-tH} ${cx-tipX},${cy-gap-tipR+tH} ${cx},${cy-gap+rH}" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <line x1="${cx+tipX}" y1="${cy-tipR}" x2="${cx+tipX}" y2="${cy-gap-tipR}" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+      <line x1="${cx-tipX}" y1="${cy-tipR}" x2="${cx-tipX}" y2="${cy-gap-tipR}" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>`;
+  }
+  if(p.pf==='boxwing'){
+    const gap=rH*7;
+    extra+=`
+      <polygon points="${cx},${cy-gap-rH*0.6} ${cx+tipX*0.82},${cy-gap-tipR-tH*0.6} ${cx+tipX*0.82},${cy-gap-tipR+tH*0.6} ${cx},${cy-gap+rH*0.6}" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <polygon points="${cx},${cy-gap-rH*0.6} ${cx-tipX*0.82},${cy-gap-tipR-tH*0.6} ${cx-tipX*0.82},${cy-gap-tipR+tH*0.6} ${cx},${cy-gap+rH*0.6}" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <line x1="${cx+tipX}" y1="${cy-tipR}" x2="${cx+tipX*0.82}" y2="${cy-gap-tipR}" stroke="#ffa94d" stroke-width="2"/>
+      <line x1="${cx-tipX}" y1="${cy-tipR}" x2="${cx-tipX*0.82}" y2="${cy-gap-tipR}" stroke="#ffa94d" stroke-width="2"/>`;
+  }
+  if(p.pf==='xwing'){
+    const ang=35*Math.PI/180;
+    const ca=Math.cos(ang),sa=Math.sin(ang);
+    extra+=`
+      <polygon points="${cx},${cy-rH} ${cx+tipX*ca},${cy-tipR*ca-tipX*sa-tH} ${cx+tipX*ca},${cy-tipR*ca-tipX*sa+tH} ${cx},${cy+rH}" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <polygon points="${cx},${cy-rH} ${cx-tipX*ca},${cy-tipR*ca-tipX*sa-tH} ${cx-tipX*ca},${cy-tipR*ca-tipX*sa+tH} ${cx},${cy+rH}" fill="rgba(255,169,77,0.08)" stroke="#ffa94d" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+  }
+
+  svg.innerHTML=`
+    <rect width="${W}" height="${H}" fill="transparent"/>
+    <line x1="40" y1="${cy+35}" x2="${W-40}" y2="${cy+35}" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+    <polygon points="${cx},${cy-rH} ${cx+tipX},${cy-tipR-tH} ${cx+tipX},${cy-tipR+tH} ${cx},${cy+rH}" fill="rgba(77,171,247,0.12)" stroke="#4dabf7" stroke-width="2"/>
+    <polygon points="${cx},${cy-rH} ${cx-tipX},${cy-tipR-tH} ${cx-tipX},${cy-tipR+tH} ${cx},${cy+rH}" fill="rgba(77,171,247,0.12)" stroke="#4dabf7" stroke-width="2"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="16" ry="${rH+4}" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+    ${p.di!==0?`
+    <path d="M${cx+50},${cy} A50,50 0 0,${p.di>0?0:1} ${cx+50*Math.cos(dR)},${cy-50*Math.sin(dR)}" fill="none" stroke="#ffa94d" stroke-width="1" opacity="0.6"/>
+    <text x="${cx+58}" y="${cy-(p.di>0?10:-16)}" fill="#ffa94d" font-size="9" font-family="JetBrains Mono">${p.di}°</text>`:''}
+    ${extra}
+    <text x="${cx}" y="${H-8}" class="da" text-anchor="middle">${(p.b*100).toFixed(0)} cm</text>
+  `;
+}
+
+// ── PROFILE VIEW ──
+function drawProf(p){
+  const svg=$('svgP'), W=700, H=180, mg=70;
+  const sX=W-2*mg, sY=sX*2.5, oy=H*0.45;
+  const pr=p.prof;
+  const uD='M'+pr.u.map(pt=>(mg+pt[0]*sX).toFixed(1)+','+(oy-pt[1]*sY).toFixed(1)).join(' L');
+  const lD='M'+pr.l.map(pt=>(mg+pt[0]*sX).toFixed(1)+','+(oy-pt[1]*sY).toFixed(1)).join(' L');
+  const fD=uD+' L'+pr.l.slice().reverse().map(pt=>(mg+pt[0]*sX).toFixed(1)+','+(oy-pt[1]*sY).toFixed(1)).join(' L')+' Z';
+  const mtX=mg+0.3*sX;
+  const tU=oy-(pr.u.find(p=>Math.abs(p[0]-0.3)<0.06)?.[1]||0.07)*sY;
+  const tL=oy-(pr.l.find(p=>Math.abs(p[0]-0.3)<0.06)?.[1]||-0.02)*sY;
+
+  svg.innerHTML=`
+    <rect width="${W}" height="${H}" fill="transparent"/>
+    <line x1="${mg}" y1="${oy}" x2="${mg+sX}" y2="${oy}" stroke="rgba(255,255,255,0.08)" stroke-width="0.5" stroke-dasharray="4 4"/>
+    <path d="${fD}" fill="rgba(77,171,247,0.1)"/>
+    <path d="${uD}" fill="none" stroke="#4dabf7" stroke-width="2.5"/>
+    <path d="${lD}" fill="none" stroke="#4dabf7" stroke-width="2.5"/>
+    <line x1="${mtX}" y1="${tU}" x2="${mtX}" y2="${tL}" stroke="#ffa94d" stroke-width="1.5"/>
+    <text x="${mtX+8}" y="${(tU+tL)/2+4}" fill="#ffa94d" font-size="9" font-family="JetBrains Mono">${pr.thick}%</text>
+    <circle cx="${mg+0.25*sX}" cy="${oy}" r="3.5" fill="#51cf66" opacity="0.7"/>
+    <text x="${mg+0.25*sX}" y="${oy+15}" fill="#51cf66" font-size="8" font-family="JetBrains Mono" text-anchor="middle">CA 25%</text>
+    <text x="${W-mg}" y="${H-10}" fill="var(--text2)" font-size="11" font-family="JetBrains Mono" text-anchor="end">${pr.name}</text>
+  `;
+}
+
+function update(){
+  const p=getP();
+  updLabels(p);updKPIs(p);updAlerts(p);updInfo(p);
+  drawTop(p);drawFront(p);drawProf(p);
+}
+
+$('s_pf').addEventListener('change',()=>{
+  const pfKey=$('s_pf').value;
+  const pf=PF[pfKey];
+  $('s_ar').value=pf.defAR;
+  if(pf.hasSweep)$('s_sw').value=pf.defSw; else $('s_sw').value=0;
+  if(pfKey==='avenger'){$('s_tp').value=0.25;$('s_di').value=0;}
+  update();
+});
+
+['s_mass','s_vs','s_cl','s_ar','s_tp','s_sw','s_di','s_tw','s_pf','s_pr'].forEach(id=>
+  $(id).addEventListener('input',update));
+
+update();
+</script>
+</body>
+</html>
